@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contador 1 a 1000</title>
+<style>
+  body{font-family:monospace;background:#0f1720;color:#cfead4;padding:20px}
+  h1{font-size:20px;margin:0 0 12px}
+  #output{white-space:pre-wrap;font-size:16px;line-height:1.3;border:1px solid #233;padding:12px;border-radius:6px;max-height:70vh;overflow:auto;background:#071017}
+  .controls{margin-top:12px}
+  button{margin-right:8px;padding:8px 12px;border-radius:6px;border:none;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Contador automático — 1 a 1000</h1>
+<div id="output"></div>
+<div class="controls">
+  <button id="copyBtn">Copiar todo</button>
+  <button id="downloadBtn">Descargar .txt</button>
+  <button id="openWhatsAppBtn">Abrir en WhatsApp</button>
+</div>
+
+<script>
+/* CONFIGURACIÓN */
+const textoBase = 'Pablo y yo nos queremos muchooooo 🥰'; // texto por línea
+const desde = 1;
+const hasta = 1000;
+const msPorLinea = 6; // tiempo entre caracteres de cada línea (ms por caracter) --> ajuste fino
+const msEntreLineas = 20; // tiempo extra entre líneas (ms) para dar respiración
+
+/* NO TOCAR ABAJO */
+const out = document.getElementById('output');
+
+let current = desde;
+let fullText = '';
+
+function escribirLinea(line, doneCallback) {
+  let j = 0;
+  function paso() {
+    if (j < line.length) {
+      out.textContent += line.charAt(j);
+      j++;
+      // desplazamiento automático hacia abajo
+      out.scrollTop = out.scrollHeight;
+      setTimeout(paso, msPorLinea);
+    } else {
+      out.textContent += '\n';
+      out.scrollTop = out.scrollHeight;
+      doneCallback();
+    }
+  }
+  paso();
+}
+
+function siguiente() {
+  if (current <= hasta) {
+    const linea = `${current}. ${textoBase}`;
+    fullText += linea + '\n';
+    escribirLinea(linea, () => {
+      current++;
+      setTimeout(siguiente, msEntreLineas);
+    });
+  } else {
+    // terminado
+    console.log('Terminado');
+  }
+}
+
+window.addEventListener('load', () => {
+  // inicia la escritura al cargar
+  siguiente();
+});
+
+/* COPIAR AL PORTAPAPELES */
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  try {
+    // Si la escritura no terminó, usamos el contenido visible + pedimos confirmación para copiar todo
+    if (fullText.length === 0 && current <= hasta) {
+      // todavía se está generando: preguntamos
+      const ok = confirm('¿Quieres copiar lo que se ha generado hasta ahora? (Si quieres todo, espera a que termine o usa "Descargar .txt")');
+      if (!ok) return;
+    }
+    // Si terminó, fullText tiene todo; si no, sacamos el texto actual del output
+    const toCopy = (current > hasta) ? fullText : out.textContent;
+    await navigator.clipboard.writeText(toCopy);
+    alert('Texto copiado al portapapeles.');
+  } catch (e) {
+    prompt('No se pudo copiar automáticamente. Copia manualmente desde aquí:', (current > hasta) ? fullText : out.textContent);
+  }
+});
+
+/* DESCARGAR .TXT */
+document.getElementById('downloadBtn').addEventListener('click', () => {
+  const contenido = (current > hasta) ? fullText : out.textContent;
+  const blob = new Blob([contenido], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'contador_1_a_1000.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+/* ABRIR EN WHATSAPP */
+document.getElementById('openWhatsAppBtn').addEventListener('click', () => {
+  const contenido = (current > hasta) ? fullText : out.textContent;
+  // si es muy largo, avisar
+  if (contenido.length > 1500) {
+    const usar = confirm('El texto es largo y puede no caber en la URL de WhatsApp. ¿Quieres copiarlo en su lugar? (Aceptar = copiar)');
+    if (usar) {
+      navigator.clipboard.writeText(contenido).then(()=> alert('Texto copiado. Pega en WhatsApp.'), ()=> alert('No se pudo copiar automáticamente.'));
+      return;
+    }
+  }
+  const encoded = encodeURIComponent(contenido);
+  const isMobile = /Mobi|Android|iPhone/i.test(navigator.userAgent);
+  const url = isMobile ? 'https://wa.me/?text=' + encoded : 'https://web.whatsapp.com/send?text=' + encoded;
+  window.open(url, '_blank');
+});
+</script>
+</body>
+</html>
+
